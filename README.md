@@ -1,8 +1,12 @@
 # geouri
 
+[![Lianes8 Certified](https://lianes8studio.com/certified/lianes8-certified-badge.svg)](https://lianes8studio.com/certified)
+
 Strict, typed, zero-dependency parser, builder and comparator for `geo:` URIs
 ([RFC 5870](https://www.rfc-editor.org/rfc/rfc5870)), plus the Android map intent form
-(`?z=` zoom, `?q=` search) that most map apps accept.
+(`?z=` zoom, `?q=` search) documented by Android.
+The supported RFC subset requires UTF-8 values and unique parameter names;
+numeric resource limits are described in the GUIDE.
 
 ## Install
 
@@ -31,8 +35,11 @@ print(uri)  # geo:66,30,183;u=6.5;type=this-that;flag
 `parse` follows the grammar of section 3.3: ASCII digits only, at most two
 integer digits of latitude and three of longitude in WGS-84, `crs` first and `u` second,
 each at most once, parameter names made of letters, digits and `-`, values made of the
-allowed characters or valid percent-encoding. One deliberate tightening: decoded values
-must be UTF-8, since they are returned as `str`. Ranges are checked on the exact decimal
+allowed characters or valid percent-encoding. Two deliberate restrictions apply:
+decoded values must be UTF-8, since they are returned as `str`, and every parameter
+name must be unique after case folding. RFC 5870 permits repeated extension parameters;
+this library rejects them with `duplicate-param` because `params` stores one value per
+name. This includes repeated identical values and flags. Ranges are checked on the exact decimal
 text, so `geo:90.0000000000000000001,0` is refused even though it rounds to `90.0` as a
 float. Other CRS labels parse, but their coordinates are not range checked because RFC 5870
 only defines WGS-84.
@@ -57,8 +64,11 @@ print(reason("geo:1,2?z=11"))  # query
 print(reason("geo:1,2;x=a b"))  # param-value
 ```
 
+Library-generated errors and CLI diagnostics omit input values. Wrong argument types
+raise `TypeError`. Numeric inputs have resource limits documented in the GUIDE.
+
 Each `GeoURIError` (a `ValueError`) carries a `reason` from the closed set listed under
-[Reasons](#reasons).
+[Reasons](https://github.com/JaviLianes8/geouri#reasons).
 
 ### Build
 
@@ -77,8 +87,8 @@ print(build(1, 2, crs="WGS84", params=params))  # geo:1,2;name=Caf%C3%A9%20&%20b
 
 `build` validates everything `parse` checks, writes each number in its shortest exact
 decimal form (a float reads back as the same float, a `Decimal` keeps its digits), writes
-longitude 0 at a pole as section 3.4.2 recommends, writes the date line as 180 so equal
-URIs print the same text, leaves out the default `crs`, and
+longitude 0 at a pole as section 3.4.2 recommends, writes date-line longitudes as 180,
+leaves out the default `crs`, and
 percent-encodes parameter values. Booleans, strings and non-finite numbers are refused.
 
 ### Compare
@@ -97,8 +107,8 @@ print(compare(parse("geo:22,0;bar=Blue"), parse("geo:22,0;BAR=blue")))  # None
 as exact decimals, longitude ignored at the poles and 180 equal to -180 in WGS-84,
 parameter order ignored, names case-insensitive and values compared after
 percent-decoding. `compare` returns `None` where the RFC calls the result undefined: the
-same unknown parameters appear but some values differ, which only the parameter's own
-specification could settle. `==` treats that case as not equal.
+known fields match but unknown parameter names or decoded values differ, which only
+the parameter's own specification could settle. `==` treats that case as not equal.
 
 ### Android map intents
 
@@ -128,12 +138,17 @@ text, and `build_android_query` refuses text that a map app would read as a pin.
 ```
 geouri "geo:48.2010,16.3695;CRS=WGS84;U=40" "geo:94,0"
 geo:48.201,16.3695;u=40
-invalid (latitude-range): geo:94,0
+invalid (latitude-range)
 ```
 
 Prints the canonical form of each URI, or reads one per line from standard input when none
 are given. `--json` prints the fields as JSON, `--android` reads the Android form and
-prints JSON. JSON numbers are the exact decimals of the URI. The exit status is 1 if any URI is invalid and 2 for a usage error.
+prints JSON. JSON strings and keys use ASCII escapes; numbers retain the exact decimals
+of the URI. Empty stdin lines are skipped; whitespace-only lines are rejected.
+Undecodable stdin lines print `invalid (encoding)` and processing continues when
+decoding can recover. Unrecoverable decoding failures, including a missing or
+damaged UTF-16/UTF-32 BOM, stop the batch with that diagnostic and status 1.
+The exit status is 1 if any input is invalid and 2 for a usage error.
 
 ## API
 
@@ -169,23 +184,29 @@ prints JSON. JSON numbers are the exact decimals of the URI. The exit status is 
 
 ## Why
 
-RFC 5870 defines the `geo:` URI scheme, but Python has no package that follows it closely.
-`urllib.parse` does not model the coordinates or parameters, so callers split strings by
-hand, skip range checks, compare floats where the RFC compares decimals, and miss the poles
-and date line rules. This package does the whole job with no runtime dependencies, full
-type hints, and tests that pin every example printed in the RFC.
+Use this package when you need coordinate validation, exact decimal comparison and
+canonical `geo:` text in a small dependency-free library. Python's
+[`urllib.parse`](https://docs.python.org/3/library/urllib.parse.html) splits generic
+URLs and handles quoting; it does not validate geographic coordinates. It is enough
+when you only need generic URL components. geouri adds the RFC's pole, date line and
+parameter comparison rules. It does not geocode addresses, calculate distances or
+launch map applications.
+
+See the [GUIDE](https://github.com/JaviLianes8/geouri/blob/main/GUIDE.md) for limits,
+model construction and upgrade details, and the
+[CHANGELOG](https://github.com/JaviLianes8/geouri/blob/main/CHANGELOG.md) for releases.
 
 ## Development
 
 `scripts/check.ps1` runs the gate (format, lint, `mypy --strict`, tests).
-`python scripts/fetch_upstream.py` fetches the RFC text listed in
+`python scripts/fetch_upstream.py --output PATH` fetches the RFC text listed in
 `tests/upstream/MANIFEST.json`, so the test that checks the committed examples against it
-runs instead of skipping. `GEOURI_E2E=1` builds the wheel, installs it in a fresh virtual
-environment and drives it.
+runs instead of skipping when `GEOURI_UPSTREAM=PATH` is set. `GEOURI_E2E=1` builds
+the wheel, installs it in a fresh virtual environment and drives it.
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](https://github.com/JaviLianes8/geouri/blob/main/LICENSE).
 
 ## Links
 

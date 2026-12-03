@@ -8,17 +8,24 @@ import json
 import sys
 from collections.abc import Iterable, Sequence
 from decimal import Decimal
-from typing import Any, TextIO
+from typing import Any, NoReturn, TextIO
 
 from ._android import AndroidGeo, parse_android
 from ._errors import GeoURIError
 from ._grammar import plain
 from ._model import GeoURI
 from ._parse import parse
+from ._stdin import lines as _lines
+
+
+class _ArgumentParser(argparse.ArgumentParser):
+    def error(self, message: str) -> NoReturn:
+        self.print_usage(sys.stderr)
+        self.exit(2, "geouri: invalid command-line arguments\n")
 
 
 def _parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(
+    parser = _ArgumentParser(
         prog="geouri",
         description="Validate geo: URIs (RFC 5870) and print their canonical form. "
         "Reads one URI per line from standard input when none are given.",
@@ -45,9 +52,13 @@ def main(
             args = _parser().parse_args(argv)
     except SystemExit as stop:
         return int(stop.code or 0)
-    uris: Iterable[str] = args.uris or _lines(stdin or sys.stdin)
+    uris: Iterable[str | None] = args.uris or _lines(stdin or sys.stdin)
     status = 0
     for uri in uris:
+        if uri is None:
+            err.write("invalid (encoding)\n")
+            status = 1
+            continue
         try:
             if args.android:
                 line = _json(_android(parse_android(uri)))
@@ -55,7 +66,7 @@ def main(
                 parsed = parse(uri)
                 line = _json(_fields(parsed)) if args.json else str(parsed)
         except GeoURIError as error:
-            err.write(f"invalid ({error.reason}): {_shown(uri)}\n")
+            err.write(f"invalid ({error.reason})\n")
             status = 1
             continue
         out.write(line + "\n")
@@ -91,18 +102,6 @@ def _json(value: Any) -> str:
     if isinstance(value, Decimal):
         return plain(value)
     if isinstance(value, dict):
-        items = (f"{json.dumps(k, ensure_ascii=False)}: {_json(v)}" for k, v in value.items())
+        items = (f"{json.dumps(k)}: {_json(v)}" for k, v in value.items())
         return "{" + ", ".join(items) + "}"
-    return json.dumps(value, ensure_ascii=False)
-
-
-def _lines(stream: TextIO) -> Iterable[str]:
-    for line in stream:
-        text = line.rstrip("\r\n")
-        if text:
-            yield text
-
-
-def _shown(uri: str) -> str:
-    """The input as safe to print: control and other unprintable characters escaped."""
-    return "".join(c if c.isprintable() else repr(c)[1:-1] for c in uri)
+    return json.dumps(value)

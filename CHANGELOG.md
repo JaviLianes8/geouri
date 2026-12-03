@@ -6,6 +6,63 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-11-01
+
+### Stable
+
+- The ten public names, parser grammar, exact comparison rules, canonical builders,
+  immutable models and command-line options from 0.2.0 are stable.
+- Python 3.10 and later, inline type information, and no runtime dependencies.
+
+### Changed
+
+- Library-generated error messages no longer include input values, including parameter
+  names. The CLI prints only `invalid (reason)` for rejected URIs and a fixed usage
+  diagnostic for invalid options. Caller-supplied `GeoURIError` messages are preserved.
+- `compare` raises `TypeError` for non-`GeoURI` arguments instead of `AttributeError`.
+- Numeric tokens longer than 10,000 characters, parsed or built, are rejected with reason `number`.
+  Nonzero numeric values whose coefficient digit count plus absolute exponent exceeds
+  10,000 are also rejected, preventing unbounded Decimal exponent expansion.
+- Extremely large integer zooms raise `GeoURIError` with reason `zoom` instead of a
+  built-in integer-to-string conversion error.
+- The incidental `annotations` package attribute is removed; use only `__all__` names.
+
+### Fixed
+
+- Formatting numbers with many trailing zeros now takes linear time.
+- `compare` returns `None` when known fields match but unknown parameter names
+  differ, including missing extensions, as well as when their decoded values differ.
+- Malformed stdin bytes produce a bounded `invalid (encoding)` CLI diagnostic per
+  line and status 1, while valid batch lines before and after them are processed.
+- CLI stdin retains decoder state and recognizes CR, LF and CRLF after decoding,
+  restoring valid UTF-16/UTF-32 and CR-only batches while retaining malformed-line recovery.
+- Unrecoverable stdin decoding failures, including missing or damaged UTF-16/UTF-32
+  BOMs, stop the batch with one bounded `invalid (encoding)` diagnostic and status 1
+  instead of a traceback.
+- Android query keys containing unpaired surrogates raise `GeoURIError` with reason
+  `query` instead of reaching output serialization.
+- Accepted `GeoURI` parameter string subclasses are stored as built-in strings,
+  preserving hashability and their string content independently of display hooks.
+- CLI JSON strings and keys use ASCII escapes so Unicode values work with ASCII
+  and Windows cp1252 output streams. Exact Decimal numbers are unchanged.
+
+### Added
+
+- Runnable public API docstrings, a usage guide, seeded property tests, input privacy
+  contracts, fresh specification checks, and installed-wheel upgrade coverage.
+- Contracts for complete error `args` through pickling, non-default CRS through
+  pickle and copy, Android newline pin labels, and whitespace-only stdin rejection.
+- Subprocess and installed-distribution contracts for stdin encodings, including
+  non-ASCII cp1252 queries, multibyte line endings and malformed-record recovery.
+- Contracts for caller-owned stdin remaining open and reusable, and exact cp1252
+  euro query decoding from source and installed distributions.
+- Source and installed-distribution contracts for one fatal decoding diagnostic
+  across multiple buffers, embedded invalid bytes and mixed-case stdin query data.
+- Source and installed-distribution contracts for duplicate stdin record counts
+  and order, one diagnostic per malformed record, and preserved query whitespace.
+- Explicit documentation of the existing restriction against repeated extension
+  names, which RFC 5870 permits. The single-value parameter mapping remains stable.
+
 ## [0.2.0]
 
 ### Added
@@ -23,7 +80,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
-- `parse` follows the RFC 5870 grammar strictly: ASCII digits only, WGS-84 digit limits,
+- `parse` follows a restricted RFC 5870 grammar: ASCII digits only, WGS-84 digit limits,
   `crs` then `u` before other parameters and each at most once, no repeated names, label
   names, valid parameter values, no trailing `;`, and clear reasons for a query or fragment.
 - Ranges are checked on the exact decimal text and only for WGS-84.
