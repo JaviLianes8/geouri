@@ -14,8 +14,10 @@ an oversized URI; numeric errors retain their own reason. Comparing non-GeoURI o
 through the standalone comparator now raises TypeError instead of AttributeError. Builders apply the same limits.
 
 Library and CLI diagnostics no longer echo rejected values. The CLI accepts options among
-positional URIs, adds `--version`, and exits 1 on unavailable input or failed output. A closed
-output reader also exits 1 without a traceback. JSON now escapes non-ASCII text on the wire;
+positional URIs, adds `--version`, and reads standard input as UTF-8. Unavailable input
+and failed standard output exit 1 without a traceback. If a diagnostic cannot be written
+to standard error, the original status is preserved: 1 for invalid records or stream
+errors, 2 for invalid arguments. JSON now escapes non-ASCII text on the wire;
 the decoded field values are unchanged.
 
 ## [0.2.0]
@@ -45,7 +47,8 @@ the decoded field values are unchanged.
   pickles and copies.
 - `build` refuses strings (0.1.0 converted them with `float()`); wrong argument types raise
   `TypeError` throughout.
-- WGS-84 longitude -180 is written as 180, so equal URIs print the same canonical text.
+- WGS-84 longitude -180 is written as 180. Extra parameters retain their order in the
+  written URI, even though equality and hashing ignore that order.
 
 ## [0.1.0]
 
