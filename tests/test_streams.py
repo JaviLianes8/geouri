@@ -61,3 +61,24 @@ def test_missing_input(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(sys, "stdin", None)
     assert main([], stderr=err) == 1
     assert err.getvalue() == "geouri: cannot read from stdin\n"
+
+
+def test_invalid_arguments_without_stderr_do_not_print_usage(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    out = io.StringIO()
+    monkeypatch.setattr(sys, "stderr", None)
+    assert main(["--not-an-option"], stdout=out) == 2
+    assert out.getvalue() == ""
+
+
+def test_process_stdin_decodes_utf8_despite_a_legacy_default() -> None:
+    proc = subprocess.run(
+        [sys.executable, "-m", "geouri", "--android"],
+        input="geo:0,0?q=caf\u00e9\n".encode(),
+        capture_output=True,
+        timeout=20,
+        env={**os.environ, "PYTHONPATH": PACKAGE_ROOT, "PYTHONIOENCODING": "cp1252"},
+    )
+    assert proc.returncode == 0, proc.stderr
+    assert b'"query": "caf\\u00e9"' in proc.stdout

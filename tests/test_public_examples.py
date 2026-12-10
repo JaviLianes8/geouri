@@ -28,7 +28,7 @@ def test_public_docstrings_and_guide() -> None:
     assert runner.summarize().failed == 0
     guide = (Path(__file__).resolve().parents[1] / "GUIDE.md").read_text("utf8")
     blocks = re.findall(r"\x60\x60\x60python\n(.*?)\x60\x60\x60", guide, re.S)
-    assert len(blocks) == 2
+    assert len(blocks) == 3
     for block in blocks:
         exec(compile(block, "GUIDE.md", "exec"), {})
 

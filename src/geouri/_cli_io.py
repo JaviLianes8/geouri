@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import errno
+import io
 import os
 import stat
 import sys
@@ -61,14 +62,18 @@ class Parser(argparse.ArgumentParser):
                 (sys.stderr if file is None else file).write(message)
 
     def error(self, message: str) -> NoReturn:
-        self.print_usage(sys.stderr)
-        self.exit(2, "geouri: invalid arguments; see --help\n")
+        if sys.stderr is not None:
+            self.print_usage(sys.stderr)
+            sys.stderr.write("geouri: invalid arguments; see --help\n")
+        raise SystemExit(2)
 
 
 def lines(stream: TextIO | None) -> Iterator[str]:
     if stream is None:
         raise TerminalError("cannot read from stdin")
     try:
+        if isinstance(stream, io.TextIOWrapper) and stream is sys.__stdin__:
+            stream.reconfigure(encoding="utf-8", errors="strict")
         while piece := stream.readline(URI_LIMIT + 2):
             text = piece.removesuffix("\n").removesuffix("\r")
             if len(text) > URI_LIMIT:

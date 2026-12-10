@@ -10,6 +10,10 @@ assert compare(parse("geo:90,1"), parse("geo:90,2")) is True
 assert compare(parse("geo:1,2;x=A"), parse("geo:1,2;x=a")) is None
 ```
 
+Coordinate values, including the WGS-84 date line, have a canonical spelling.
+Serialization retains the order of extra parameters, although equality and hashing
+ignore that order.
+
 The Python float fields are convenient approximations. Use the canonical text to retain every
 decimal digit or pass a Decimal to the builder. No global decimal context changes are needed.
 Huge nonzero values outside the float range may appear as infinity in the float fields; the
@@ -33,13 +37,18 @@ Python errors expose a machine-readable reason. A direct `GeoURIError(reason, me
 the caller's own message. Library-generated validation errors and command-line diagnostics do
 not quote rejected coordinates, labels or query fields. CLI status 0 means success, 1 means
 an invalid URI or a stream error (including an output reader closing), and 2 means a usage error.
-Rejected lines do not stop the next input line. A broken output reader stops processing quietly.
+The command reads UTF-8 from standard input. Rejected URI lines do not stop the next input line. A broken output reader stops processing quietly.
 The parser accepts a bounded subset of RFC 5870, including only UTF-8 parameter values.
 Android query handling is separate from the RFC grammar.
 
 The public `Reason` type is a Literal alias, not a constructor. Use it as an annotation:
 
-    reason: Reason = "latitude-range"
+```python
+from geouri import GeoURIError, Reason
+
+reason: Reason = "latitude-range"
+assert GeoURIError(reason).reason == reason
+```
 
 `AndroidGeo` is a frozen result container. Direct construction only copies its extras mapping;
 use `parse_android` to validate the URI grammar, zoom and query text. The standard pickle

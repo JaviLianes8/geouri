@@ -2,7 +2,7 @@
 
 Strict, typed, zero-dependency parser, builder and comparator for `geo:` URIs
 ([RFC 5870](https://www.rfc-editor.org/rfc/rfc5870)), plus the Android map intent form
-(`?z=` zoom, `?q=` search) that most map apps accept.
+(`?z=` zoom, `?q=` search) documented in Android's common intents guide.
 
 ## Install
 
@@ -77,9 +77,9 @@ print(build(1, 2, crs="WGS84", params=params))  # geo:1,2;name=Caf%C3%A9%20&%20b
 
 `build` validates everything `parse` checks, writes each number in its shortest exact
 decimal form (a float reads back as the same float, a `Decimal` keeps its digits), writes
-longitude 0 at a pole as section 3.4.2 recommends, writes the date line as 180 so equal
-URIs print the same text, leaves out the default `crs`, and
-percent-encodes parameter values. Booleans, strings and non-finite numbers are refused.
+longitude 0 at a pole as section 3.4.2 recommends, writes WGS-84 date-line longitudes as 180, and omits the default `crs`. It
+percent-encodes parameter values and writes extra parameters in the supplied order.
+Equality and hashing ignore that order, so equal URIs can have different text. Booleans, strings and non-finite numbers are refused.
 
 ### Compare
 
