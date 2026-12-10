@@ -141,8 +141,6 @@ def test_equal_per_section_3_4_4(left: str, right: str) -> None:
         ("geo:90,10;crs=x", "geo:90,-170;crs=x"),
         ("geo:1,2;crs=x", "geo:1,2"),
         ("geo:1,2;crs=x", "geo:1,2;crs=y"),
-        ("geo:1,2;a=1", "geo:1,2;b=1"),
-        ("geo:1,2;a", "geo:1,2"),
         ("geo:0.10000000000000000001,0", "geo:0.1,0"),
     ],
 )
@@ -152,7 +150,17 @@ def test_not_equal_per_section_3_4_4(left: str, right: str) -> None:
     assert compare(a, b) is False
 
 
-def test_differing_unknown_values_compare_as_undefined() -> None:
+@pytest.mark.parametrize(
+    ("left", "right"),
+    [("geo:1,2;a=1", "geo:1,2;b=1"), ("geo:1,2;a", "geo:1,2")],
+)
+def test_library_policy_for_different_unknown_names(left: str, right: str) -> None:
+    a, b = parse(left), parse(right)
+    assert a != b
+    assert compare(a, b) is False
+
+
+def test_library_policy_for_different_unknown_values() -> None:
     a, b = parse("geo:1,2;a=1.00;b=x"), parse("geo:1,2;a=1;b=x")
     assert compare(a, b) is None
     assert a != b

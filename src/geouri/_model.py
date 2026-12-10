@@ -24,7 +24,8 @@ class GeoURI:
 
     Numbers keep their exact decimal value next to the float fields, so ranges, `==`,
     `hash` and `str` follow the text that was parsed rather than a rounded float.
-    `str()` gives the canonical URI. Equality follows section 3.4.4; see `compare`.
+    `str()` gives the canonical URI. Equality uses RFC normalization; see `compare`
+    for unknown parameters.
     `dataclasses.replace` rebuilds from the float fields, so digits beyond float precision
     are not carried over; build a new URI from `Decimal` values to keep them.
     """
@@ -110,15 +111,14 @@ class GeoURI:
 
 
 def compare(a: GeoURI, b: GeoURI) -> bool | None:
-    """Compare two geo: URIs per RFC 5870 section 3.4.4.
+    """Compare two geo: URIs using RFC 5870 section 3.4.4 normalization.
 
     >>> compare(GeoURI(90, 10), GeoURI(90, 20))
     True
 
-    Returns None where the RFC calls the result undefined: everything else matches and
-    the same unknown parameter names appear, but some decoded values differ, which an
-    implementation that does not know those parameters cannot judge. URIs whose unknown
-    parameter names differ are not equivalent (the first rule for unknown parameters).
+    If the base fields and unknown parameter names match but the values differ, return
+    None. If the unknown names differ, return False. The RFC leaves those comparisons
+    undefined; these are library choices.
     """
     if not isinstance(a, GeoURI) or not isinstance(b, GeoURI):
         raise TypeError("compare expects two GeoURI instances")

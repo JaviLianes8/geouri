@@ -91,14 +91,16 @@ print(parse("geo:10,180") == parse("geo:10,-180"))  # True
 print(parse("geo:47,11;a=1;b=2") == parse("geo:47,11;b=2;a=1"))  # True
 print(parse("geo:1,2") == parse("geo:1,2,0"))  # False
 print(compare(parse("geo:22,0;bar=Blue"), parse("geo:22,0;BAR=blue")))  # None
+print(compare(parse("geo:22,0;a=1"), parse("geo:22,0;b=1")))  # False
 ```
 
-`==` and `hash` follow section 3.4.4: same CRS (missing means `wgs84`), numbers compared
+`==` and `hash` use the coordinate and parameter normalization in section 3.4.4: same CRS (missing means `wgs84`), numbers compared
 as exact decimals, longitude ignored at the poles and 180 equal to -180 in WGS-84,
 parameter order ignored, names case-insensitive and values compared after
-percent-decoding. `compare` returns `None` where the RFC calls the result undefined: the
-same unknown parameters appear but some values differ, which only the parameter's own
-specification could settle. `==` treats that case as not equal.
+percent-decoding. The RFC leaves some comparisons involving unknown parameters undefined.
+This library returns `None` when the base fields and unknown names match but unknown values
+differ. It returns `False` when the unknown names differ; that is the library policy, not an
+RFC requirement. Python equality treats both cases as unequal.
 
 ### Android map intents
 
@@ -141,7 +143,7 @@ prints JSON. JSON numbers are the exact decimals of the URI. Invalid records pri
 | --- | --- |
 | `parse(uri)` | Parse an RFC 5870 URI into a `GeoURI`, or raise `GeoURIError`. |
 | `build(lat, lon, *, alt, u, crs, params)` | Validate the parts and return the canonical URI text. |
-| `compare(a, b)` | Section 3.4.4 comparison: `True`, `False`, or `None` when undefined. |
+| `compare(a, b)` | Compare using section 3.4.4 normalization and the library policy above. |
 | `GeoURI` | Frozen, hashable model: `lat`, `lon`, `alt`, `uncertainty`, `crs`, read-only `params`, `is_wgs84`; `str()` is canonical. |
 | `GeoURIError` | `ValueError` with a `reason` and a `message`; survives pickling. |
 | `Reason` | The `Literal` type of every reason. |

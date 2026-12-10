@@ -25,9 +25,11 @@ the decoded field values are unchanged.
 ### Added
 
 - `GeoURIError.reason`, a closed set of causes exposed as the `Reason` type; errors pickle.
-- `compare(a, b)` and RFC 5870 section 3.4.4 equality and hashing on `GeoURI`: exact
+- `compare(a, b)`, equality and hashing on `GeoURI`, using RFC 5870 section 3.4.4 normalization: exact
   decimal numbers, `wgs84` as the default CRS, poles, date line, parameter order and
-  case-insensitive names. `compare` returns `None` where the RFC leaves the result undefined.
+  case-insensitive names. When only unknown parameter values differ, `compare` returns
+  `None`. Unlike the undefined RFC case for different unknown names, the library returns
+  `False` when the sets of names differ.
 - `str(GeoURI)` writes the canonical URI; `GeoURI.is_wgs84`.
 - `build(..., params=...)` writes extra parameters with checked names and encoded values,
   and accepts `Decimal` numbers.
