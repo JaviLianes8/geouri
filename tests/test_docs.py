@@ -44,8 +44,12 @@ def test_the_command_line_example_prints_what_the_readme_shows() -> None:
         capture_output=True,
         text=True,
         check=False,
-        cwd=ROOT / "src",
-        env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"},
+        cwd=ROOT,
+        env={
+            **os.environ,
+            "PYTHONDONTWRITEBYTECODE": "1",
+            "PYTHONPATH": str(Path(geouri.__file__).resolve().parents[1]),
+        },
     )
     assert result.returncode == 1
     assert result.stdout.splitlines() + result.stderr.splitlines() == shown

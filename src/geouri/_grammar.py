@@ -18,20 +18,30 @@ WGS84_LON = re.compile(r"-?[0-9]{1,3}(?:\.[0-9]+)?")
 _ALPHANUM = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
 # paramchar = p-unreserved / unreserved / pct-encoded
 PARAM_SAFE = frozenset(_ALPHANUM + "-_.!~*'()" + "[]:&+$")
+URI_LIMIT = 65_536
+NUMBER_LIMIT = 4_096
+
+
+def bounded(text: str) -> str:
+    if len(text) > URI_LIMIT:
+        raise GeoURIError("length", "URI exceeds 65536 characters")
+    return text
+
+
 _HEX = frozenset("0123456789ABCDEFabcdef")
 
 
 def number(text: str, pattern: re.Pattern[str], reason: Reason, label: str) -> Decimal:
     """Read a decimal that must match `pattern` in full."""
-    if not pattern.fullmatch(text):
-        raise GeoURIError(reason, f"invalid {label}: {text!r}")
+    if len(text) > NUMBER_LIMIT or not pattern.fullmatch(text):
+        raise GeoURIError(reason, f"invalid {label}")
     return Decimal(text)
 
 
 def label(text: str, reason: Reason, what: str) -> str:
     """Check a `labeltext` and return it in lower case."""
     if not LABEL.fullmatch(text):
-        raise GeoURIError(reason, f"invalid {what}: {text!r}")
+        raise GeoURIError(reason, f"invalid {what}")
     return text.lower()
 
 
@@ -47,18 +57,18 @@ def decode_value(text: str) -> str:
         if char == "%":
             pair = text[i + 1 : i + 3]
             if len(pair) != 2 or not set(pair) <= _HEX:
-                raise GeoURIError("param-value", f"bad percent-encoding in {text!r}")
+                raise GeoURIError("param-value", "invalid percent escape")
             out.append(int(pair, 16))
             i += 3
             continue
         if char not in PARAM_SAFE:
-            raise GeoURIError("param-value", f"character {char!r} must be percent-encoded")
+            raise GeoURIError("param-value", "character must be percent-encoded")
         out.append(ord(char))
         i += 1
     try:
         return out.decode("utf-8")
     except UnicodeDecodeError:
-        raise GeoURIError("param-value", f"not UTF-8 after decoding: {text!r}") from None
+        raise GeoURIError("param-value", "not UTF-8 after decoding") from None
 
 
 def encode_value(value: str) -> str:
@@ -77,8 +87,13 @@ def plain(value: Decimal) -> str:
     sign, digit_tuple, exponent = value.as_tuple()
     digits = "".join(map(str, digit_tuple)).lstrip("0")
     exp = int(exponent)
-    while digits.endswith("0"):
-        digits, exp = digits[:-1], exp + 1
+    short = digits.rstrip("0")
+    exp += len(digits) - len(short)
+    digits = short
+    point = len(digits) + exp
+    width = max(len(digits), point) if exp >= 0 else (len(digits) + 1 if point > 0 else 2 - exp)
+    if width + sign > NUMBER_LIMIT:
+        raise GeoURIError("number", "plain decimal exceeds 4096 characters")
     if exp >= 0:
         text = digits + "0" * exp
     elif len(digits) > -exp:

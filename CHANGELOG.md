@@ -6,6 +6,18 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-10
+
+The ten public names from 0.2.0 are unchanged. Parsers now reject URIs over 65,536 characters,
+and a plain decimal token is limited to 4,096 characters. The added `length` reason identifies
+an oversized URI; numeric errors retain their own reason. Comparing non-GeoURI objects
+through the standalone comparator now raises TypeError instead of AttributeError. Builders apply the same limits.
+
+Library and CLI diagnostics no longer echo rejected values. The CLI accepts options among
+positional URIs, adds `--version`, and exits 1 on unavailable input or failed output. A closed
+output reader also exits 1 without a traceback. JSON now escapes non-ASCII text on the wire;
+the decoded field values are unchanged.
+
 ## [0.2.0]
 
 ### Added

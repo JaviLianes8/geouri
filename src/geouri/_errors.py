@@ -19,11 +19,15 @@ Reason = Literal[
     "query",
     "fragment",
     "zoom",
+    "length",
 ]
 
 
 class GeoURIError(ValueError):
     """Raised when a geo: URI is malformed or a coordinate is out of range.
+
+    >>> GeoURIError("zoom").reason
+    'zoom'
 
     `reason` names the rule that failed, from the closed set `Reason`.
     """

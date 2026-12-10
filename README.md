@@ -128,12 +128,12 @@ text, and `build_android_query` refuses text that a map app would read as a pin.
 ```
 geouri "geo:48.2010,16.3695;CRS=WGS84;U=40" "geo:94,0"
 geo:48.201,16.3695;u=40
-invalid (latitude-range): geo:94,0
+invalid (latitude-range)
 ```
 
 Prints the canonical form of each URI, or reads one per line from standard input when none
 are given. `--json` prints the fields as JSON, `--android` reads the Android form and
-prints JSON. JSON numbers are the exact decimals of the URI. The exit status is 1 if any URI is invalid and 2 for a usage error.
+prints JSON. JSON numbers are the exact decimals of the URI. Invalid records print only their reason, never the URI. Status 1 means an invalid URI, an unreadable input stream or an output error (including a closed reader); status 2 means invalid command arguments.
 
 ## API
 
@@ -167,13 +167,17 @@ prints JSON. JSON numbers are the exact decimals of the URI. The exit status is 
 - `fragment`: a `#` anywhere.
 - `zoom`: an Android zoom that is not a whole number from 1 to 23.
 
+- `length`: a URI exceeds the 65,536-character limit.
+
 ## Why
 
-RFC 5870 defines the `geo:` URI scheme, but Python has no package that follows it closely.
+Geographic URIs describe points; they are not a request to open a map.
 `urllib.parse` does not model the coordinates or parameters, so callers split strings by
 hand, skip range checks, compare floats where the RFC compares decimals, and miss the poles
 and date line rules. This package does the whole job with no runtime dependencies, full
 type hints, and tests that pin every example printed in the RFC.
+
+See the [guide](https://github.com/JaviLianes8/geouri/blob/main/GUIDE.md) for limits and examples and the [changelog](https://github.com/JaviLianes8/geouri/blob/main/CHANGELOG.md) for changes since 0.2.0.
 
 ## Development
 
@@ -185,7 +189,7 @@ environment and drives it.
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](https://github.com/JaviLianes8/geouri/blob/main/LICENSE).
 
 ## Links
 

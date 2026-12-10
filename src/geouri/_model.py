@@ -9,7 +9,7 @@ from types import MappingProxyType
 from typing import Any, cast
 
 from ._errors import GeoURIError
-from ._grammar import encode_value, label, plain
+from ._grammar import NUMBER_LIMIT, URI_LIMIT, bounded, encode_value, label, plain
 
 DEFAULT_CRS = "wgs84"
 _RESERVED = frozenset({"crs", "u"})
@@ -18,6 +18,9 @@ _RESERVED = frozenset({"crs", "u"})
 @dataclass(frozen=True, eq=False)
 class GeoURI:
     """A geo: URI (RFC 5870): a point in a coordinate reference system.
+
+    >>> str(GeoURI(1, 2))
+    'geo:1,2'
 
     Numbers keep their exact decimal value next to the float fields, so ranges, `==`,
     `hash` and `str` follow the text that was parsed rather than a rounded float.
@@ -44,8 +47,8 @@ class GeoURI:
             None if self.uncertainty is None else _exact(self.uncertainty, "uncertainty"),
         )
         if not isinstance(self.crs, str):
-            raise TypeError(f"crs must be a str, not {type(self.crs).__name__}")
-        crs = label(self.crs, "crs", "crs label")
+            raise TypeError("crs must be a str")
+        crs = label(bounded(self.crs), "crs", "crs label")
         _check_ranges(exact, crs)
         floats = [None if v is None else float(v) for v in exact]
         for name, value in zip(("lat", "lon", "alt", "uncertainty"), floats, strict=True):
@@ -53,6 +56,7 @@ class GeoURI:
         object.__setattr__(self, "crs", crs)
         object.__setattr__(self, "params", MappingProxyType(_check_params(self.params)))
         object.__setattr__(self, "_exact", exact)
+        str(self)  # Check the combined encoded length, not just the individual fields.
 
     @property
     def is_wgs84(self) -> bool:
@@ -71,9 +75,15 @@ class GeoURI:
             text += f";crs={self.crs}"
         if unc is not None:
             text += f";u={plain(unc)}"
+        terms = [text]
+        total = len(text)
         for name, value in self.params.items():
-            text += f";{name}" if value is None else f";{name}={encode_value(value)}"
-        return text
+            piece = f";{name}" if value is None else f";{name}={encode_value(value)}"
+            total += len(piece)
+            if total > URI_LIMIT:
+                raise GeoURIError("length", "URI exceeds 65536 characters")
+            terms.append(piece)
+        return bounded("".join(terms))
 
     def __eq__(self, other: object) -> bool:
         if not isinstance(other, GeoURI):
@@ -102,11 +112,16 @@ class GeoURI:
 def compare(a: GeoURI, b: GeoURI) -> bool | None:
     """Compare two geo: URIs per RFC 5870 section 3.4.4.
 
+    >>> compare(GeoURI(90, 10), GeoURI(90, 20))
+    True
+
     Returns None where the RFC calls the result undefined: everything else matches and
     the same unknown parameter names appear, but some decoded values differ, which an
     implementation that does not know those parameters cannot judge. URIs whose unknown
     parameter names differ are not equivalent (the first rule for unknown parameters).
     """
+    if not isinstance(a, GeoURI) or not isinstance(b, GeoURI):
+        raise TypeError("compare expects two GeoURI instances")
     if a._key() != b._key() or set(a.params) != set(b.params):
         return False
     return True if dict(a.params) == dict(b.params) else None
@@ -124,45 +139,52 @@ def new_geouri(
 
 def _exact(value: object, what: str) -> Decimal:
     if isinstance(value, bool) or not isinstance(value, (int, float, Decimal)):
-        raise TypeError(f"{what} must be a number, not {type(value).__name__}")
+        raise TypeError(f"{what} must be a number")
     # float.__repr__ gives the shortest text that reads back as the same float, also for
     # float subclasses whose own repr adds a type name.
+    if isinstance(value, int) and int.bit_length(value) > NUMBER_LIMIT * 4:
+        raise GeoURIError("number", "integer exceeds decimal length limit")
     exact = Decimal(float.__repr__(value)) if isinstance(value, float) else Decimal(value)
     if not exact.is_finite():
-        raise GeoURIError("number", f"{what} is not finite: {value!r}")
+        raise GeoURIError("number", f"{what} is not finite")
+    plain(exact)
     return exact
 
 
 def _check_ranges(exact: tuple[Decimal, Decimal, Decimal | None, Decimal | None], crs: str) -> None:
     lat, lon, _, unc = exact
     if unc is not None and unc < 0:
-        raise GeoURIError("uncertainty", f"uncertainty must be non-negative: {unc}")
+        raise GeoURIError("uncertainty", "uncertainty must be non-negative")
     if crs != DEFAULT_CRS:
         return  # section 3.4.1: ranges of other reference systems are not defined
     if not -90 <= lat <= 90:
-        raise GeoURIError("latitude-range", f"latitude out of range [-90, 90]: {lat}")
+        raise GeoURIError("latitude-range", "latitude outside [-90, 90]")
     if not -180 <= lon <= 180:
-        raise GeoURIError("longitude-range", f"longitude out of range [-180, 180]: {lon}")
+        raise GeoURIError("longitude-range", "longitude outside [-180, 180]")
 
 
 def _check_params(params: Mapping[str, str | None]) -> dict[str, str | None]:
     if not isinstance(params, Mapping):
-        raise TypeError(f"params must be a mapping, not {type(params).__name__}")
+        raise TypeError("params must be a mapping")
     checked: dict[str, str | None] = {}
+    size = 0
     for raw, value in params.items():
         if not isinstance(raw, str) or not (value is None or isinstance(value, str)):
-            raise TypeError(f"parameters map str to str or None, not {raw!r}: {value!r}")
+            raise TypeError("parameters map str to str or None")
+        size += len(raw) + (0 if value is None else len(value)) + 1
+        if size > URI_LIMIT:
+            raise GeoURIError("length", "parameters exceed URI length limit")
         name = label(raw, "param-name", "parameter name")
         if name in _RESERVED:
-            raise GeoURIError("param-name", f"crs and u have their own fields: {raw!r}")
+            raise GeoURIError("param-name", "crs and u have their own fields")
         if name in checked:
-            raise GeoURIError("duplicate-param", f"parameter {name!r} appears twice")
+            raise GeoURIError("duplicate-param", "parameter appears twice")
         if value == "":
-            raise GeoURIError("param-value", f"the value of {name!r} cannot be empty")
+            raise GeoURIError("param-value", "parameter value cannot be empty")
         if value is not None:
             try:
                 value.encode("utf-8")
             except UnicodeEncodeError:
-                raise GeoURIError("param-value", f"not encodable: {value!r}") from None
+                raise GeoURIError("param-value", "value is not encodable as UTF-8") from None
         checked[name] = value
     return checked

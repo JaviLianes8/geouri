@@ -8,7 +8,7 @@ from ._errors import GeoURIError, Reason
 from ._model import GeoURI, compare
 from ._parse import parse
 
-__version__ = "0.2.0"
+__version__ = "1.0.0"
 
 __all__ = [
     "AndroidGeo",

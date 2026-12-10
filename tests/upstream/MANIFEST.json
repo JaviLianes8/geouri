@@ -3,9 +3,19 @@
     "title": "RFC 5870, A Uniform Resource Identifier for Geographic Locations ('geo' URI)",
     "url": "https://www.rfc-editor.org/rfc/rfc5870.txt",
     "revision": "published June 2010",
-    "fetched": "2026-10-13",
+    "fetched": "2026-12-10",
     "size": 45943,
     "sha256": "a3bf93084c422508bbf64976e9adee1eae88d688a2e7f7fc3a531aa44ceb3bb1",
     "licence": "IETF Trust Legal Provisions (BCP 78)"
+  },
+  "intents-common.jd": {
+    "title": "Android common intents, Maps examples",
+    "url": "https://android.googlesource.com/platform/frameworks/base/+/android-7.1.2_r39/docs/html/guide/components/intents-common.jd?format=TEXT",
+    "revision": "android-7.1.2_r39",
+    "fetched": "2026-12-10",
+    "size": 78810,
+    "sha256": "19999a0122fc3b52aa2ca01fd9175a0c04967d56e42103876837e7de9bd77945",
+    "licence": "Android documentation, CC BY 2.5",
+    "transport": "base64"
   }
 }
