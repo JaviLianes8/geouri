@@ -12,7 +12,7 @@ from typing import Any, TextIO
 
 from . import __version__
 from ._android import AndroidGeo, parse_android
-from ._cli_io import ClosedReader, Parser, TerminalError, lines, output
+from ._cli_io import ClosedReader, Parser, TerminalError, diagnostic, lines, output
 from ._errors import GeoURIError
 from ._grammar import plain
 from ._model import GeoURI
@@ -49,7 +49,7 @@ def main(
     except TerminalError as error:
         err = sys.stderr if stderr is None else stderr
         if err is not None:
-            err.write(f"geouri: {error}\n")
+            diagnostic(err, f"geouri: {error}\n")
         return 1
 
 
@@ -74,7 +74,7 @@ def _run(
                 line = _json(_fields(parsed)) if args.json else str(parsed)
         except GeoURIError as error:
             if err is not None:
-                err.write(f"invalid ({error.reason})\n")
+                diagnostic(err, f"invalid ({error.reason})\n")
             status = 1
             continue
         output(out, line + "\n")

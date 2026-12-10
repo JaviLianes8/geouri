@@ -53,6 +53,24 @@ def output(stream: TextIO | None, text: str) -> None:
         raise
 
 
+def diagnostic(stream: TextIO | None, text: str) -> None:
+    if stream is None:
+        return
+    try:
+        stream.write(text)
+        stream.flush()
+    except (OSError, ValueError):
+        if not isinstance(stream, io.TextIOWrapper) or stream is not sys.__stderr__:
+            raise
+        # Do not retry an undeliverable process diagnostic during interpreter shutdown.
+        try:
+            if stream.fileno() == 2:
+                with open(os.devnull, "wb") as sink:
+                    os.dup2(sink.fileno(), 2)
+        except (OSError, ValueError):
+            pass
+
+
 class Parser(argparse.ArgumentParser):
     def _print_message(self, message: str, file: _Writer | None = None) -> None:
         if message:
@@ -63,8 +81,7 @@ class Parser(argparse.ArgumentParser):
 
     def error(self, message: str) -> NoReturn:
         if sys.stderr is not None:
-            self.print_usage(sys.stderr)
-            sys.stderr.write("geouri: invalid arguments; see --help\n")
+            diagnostic(sys.stderr, self.format_usage() + "geouri: invalid arguments; see --help\n")
         raise SystemExit(2)
 
 

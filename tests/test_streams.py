@@ -82,3 +82,29 @@ def test_process_stdin_decodes_utf8_despite_a_legacy_default() -> None:
     )
     assert proc.returncode == 0, proc.stderr
     assert b'"query": "caf\\u00e9"' in proc.stdout
+
+
+@pytest.mark.parametrize(("argument", "status"), [("--unknown", 2), ("geo:invalid", 1)])
+@pytest.mark.parametrize("immediate", [False, True])
+@pytest.mark.parametrize("sink", ["closed pipe", "full device"])
+def test_failed_stderr_preserves_the_original_exit_status(
+    argument: str, status: int, immediate: bool, sink: str
+) -> None:
+    if sink == "full device":
+        if not Path("/dev/full").exists():
+            pytest.skip("requires POSIX /dev/full")
+        fd = os.open("/dev/full", os.O_WRONLY)
+    else:
+        reader, fd = os.pipe()
+        os.close(reader)
+    try:
+        proc = subprocess.run(
+            [sys.executable, *(["-u"] if immediate else []), "-m", "geouri", argument],
+            stdout=subprocess.PIPE,
+            stderr=fd,
+            timeout=20,
+            env={**os.environ, "PYTHONPATH": PACKAGE_ROOT},
+        )
+    finally:
+        os.close(fd)
+    assert (proc.returncode, proc.stdout) == (status, b"")
