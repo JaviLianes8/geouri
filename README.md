@@ -1,5 +1,7 @@
 # geouri
 
+[![Lianes8 Certified](https://lianes8studio.com/certified/lianes8-certified-badge.svg)](https://lianes8studio.com/certified)
+
 Strict, typed, zero-dependency parser, builder and comparator for `geo:` URIs
 ([RFC 5870](https://www.rfc-editor.org/rfc/rfc5870)), plus the Android map intent form
 (`?z=` zoom, `?q=` search) documented in Android's common intents guide.
