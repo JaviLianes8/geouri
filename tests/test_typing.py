@@ -7,9 +7,11 @@ from pathlib import Path
 
 import pytest
 
+import geouri
+
 api = pytest.importorskip("mypy.api")
 
-SRC = Path(__file__).resolve().parents[1] / "src"
+SRC = Path(geouri.__file__).resolve().parents[1]
 
 SNIPPET = """
 from geouri import GeoURIError, build, compare, parse, parse_android
@@ -34,7 +36,8 @@ def mypy_output(tmp_path_factory: pytest.TempPathFactory) -> str:
     target = folder / "snippet.py"
     target.write_text(SNIPPET, encoding="utf-8")
     config = folder / "mypy.ini"
-    config.write_text(f"[mypy]\nmypy_path = {SRC.as_posix()}\n", encoding="utf-8")
+    search = "" if SRC.name == "site-packages" else f"mypy_path = {SRC.as_posix()}\n"
+    config.write_text(f"[mypy]\n{search}", encoding="utf-8")
     cache = str(folder / "cache")
     out, err, _ = api.run(
         ["--strict", "--config-file", str(config), "--cache-dir", cache, str(target)]

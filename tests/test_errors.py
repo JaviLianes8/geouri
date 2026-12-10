@@ -30,4 +30,4 @@ def test_is_a_value_error() -> None:
 
 def test_reasons_are_unique() -> None:
     reasons = typing.get_args(Reason)
-    assert len(set(reasons)) == len(reasons) == 14
+    assert len(set(reasons)) == len(reasons) == 15

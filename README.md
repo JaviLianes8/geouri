@@ -2,7 +2,7 @@
 
 Strict, typed, zero-dependency parser, builder and comparator for `geo:` URIs
 ([RFC 5870](https://www.rfc-editor.org/rfc/rfc5870)), plus the Android map intent form
-(`?z=` zoom, `?q=` search) that most map apps accept.
+(`?z=` zoom, `?q=` search) documented in Android's common intents guide.
 
 ## Install
 
@@ -77,9 +77,9 @@ print(build(1, 2, crs="WGS84", params=params))  # geo:1,2;name=Caf%C3%A9%20&%20b
 
 `build` validates everything `parse` checks, writes each number in its shortest exact
 decimal form (a float reads back as the same float, a `Decimal` keeps its digits), writes
-longitude 0 at a pole as section 3.4.2 recommends, writes the date line as 180 so equal
-URIs print the same text, leaves out the default `crs`, and
-percent-encodes parameter values. Booleans, strings and non-finite numbers are refused.
+longitude 0 at a pole as section 3.4.2 recommends, writes WGS-84 date-line longitudes as 180, and omits the default `crs`. It
+percent-encodes parameter values and writes extra parameters in the supplied order.
+Equality and hashing ignore that order, so equal URIs can have different text. Booleans, strings and non-finite numbers are refused.
 
 ### Compare
 
@@ -91,14 +91,16 @@ print(parse("geo:10,180") == parse("geo:10,-180"))  # True
 print(parse("geo:47,11;a=1;b=2") == parse("geo:47,11;b=2;a=1"))  # True
 print(parse("geo:1,2") == parse("geo:1,2,0"))  # False
 print(compare(parse("geo:22,0;bar=Blue"), parse("geo:22,0;BAR=blue")))  # None
+print(compare(parse("geo:22,0;a=1"), parse("geo:22,0;b=1")))  # False
 ```
 
-`==` and `hash` follow section 3.4.4: same CRS (missing means `wgs84`), numbers compared
+`==` and `hash` use the coordinate and parameter normalization in section 3.4.4: same CRS (missing means `wgs84`), numbers compared
 as exact decimals, longitude ignored at the poles and 180 equal to -180 in WGS-84,
 parameter order ignored, names case-insensitive and values compared after
-percent-decoding. `compare` returns `None` where the RFC calls the result undefined: the
-same unknown parameters appear but some values differ, which only the parameter's own
-specification could settle. `==` treats that case as not equal.
+percent-decoding. The RFC leaves some comparisons involving unknown parameters undefined.
+This library returns `None` when the base fields and unknown names match but unknown values
+differ. It returns `False` when the unknown names differ; that is the library policy, not an
+RFC requirement. Python equality treats both cases as unequal.
 
 ### Android map intents
 
@@ -128,12 +130,12 @@ text, and `build_android_query` refuses text that a map app would read as a pin.
 ```
 geouri "geo:48.2010,16.3695;CRS=WGS84;U=40" "geo:94,0"
 geo:48.201,16.3695;u=40
-invalid (latitude-range): geo:94,0
+invalid (latitude-range)
 ```
 
 Prints the canonical form of each URI, or reads one per line from standard input when none
 are given. `--json` prints the fields as JSON, `--android` reads the Android form and
-prints JSON. JSON numbers are the exact decimals of the URI. The exit status is 1 if any URI is invalid and 2 for a usage error.
+prints JSON. JSON numbers are the exact decimals of the URI. Invalid records print only their reason, never the URI. Status 1 means an invalid URI, an unreadable input stream or an output error (including a closed reader); status 2 means invalid command arguments.
 
 ## API
 
@@ -141,7 +143,7 @@ prints JSON. JSON numbers are the exact decimals of the URI. The exit status is 
 | --- | --- |
 | `parse(uri)` | Parse an RFC 5870 URI into a `GeoURI`, or raise `GeoURIError`. |
 | `build(lat, lon, *, alt, u, crs, params)` | Validate the parts and return the canonical URI text. |
-| `compare(a, b)` | Section 3.4.4 comparison: `True`, `False`, or `None` when undefined. |
+| `compare(a, b)` | Compare using section 3.4.4 normalization and the library policy above. |
 | `GeoURI` | Frozen, hashable model: `lat`, `lon`, `alt`, `uncertainty`, `crs`, read-only `params`, `is_wgs84`; `str()` is canonical. |
 | `GeoURIError` | `ValueError` with a `reason` and a `message`; survives pickling. |
 | `Reason` | The `Literal` type of every reason. |
@@ -167,13 +169,17 @@ prints JSON. JSON numbers are the exact decimals of the URI. The exit status is 
 - `fragment`: a `#` anywhere.
 - `zoom`: an Android zoom that is not a whole number from 1 to 23.
 
+- `length`: a URI exceeds the 65,536-character limit.
+
 ## Why
 
-RFC 5870 defines the `geo:` URI scheme, but Python has no package that follows it closely.
+Geographic URIs describe points; they are not a request to open a map.
 `urllib.parse` does not model the coordinates or parameters, so callers split strings by
 hand, skip range checks, compare floats where the RFC compares decimals, and miss the poles
 and date line rules. This package does the whole job with no runtime dependencies, full
 type hints, and tests that pin every example printed in the RFC.
+
+See the [guide](https://github.com/JaviLianes8/geouri/blob/main/GUIDE.md) for limits and examples and the [changelog](https://github.com/JaviLianes8/geouri/blob/main/CHANGELOG.md) for changes since 0.2.0.
 
 ## Development
 
@@ -185,7 +191,7 @@ environment and drives it.
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](https://github.com/JaviLianes8/geouri/blob/main/LICENSE).
 
 ## Links
 

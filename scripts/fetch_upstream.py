@@ -8,6 +8,7 @@ them; each download is checked against the size and sha256 in the manifest.
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import json
 import sys
@@ -23,6 +24,8 @@ def main() -> int:
     for name, entry in manifest.items():
         with urllib.request.urlopen(entry["url"], timeout=60) as response:
             body = response.read()
+        if entry.get("transport") == "base64":
+            body = base64.b64decode(body, validate=True)
         digest = hashlib.sha256(body).hexdigest()
         if len(body) != entry["size"] or digest != entry["sha256"]:
             print(f"{name}: got {len(body)} bytes, sha256 {digest}; manifest differs")

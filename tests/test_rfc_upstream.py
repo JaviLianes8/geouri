@@ -40,3 +40,9 @@ def test_the_manifest_and_the_examples_name_the_same_text() -> None:
     folder = Path(__file__).parent / "upstream"
     manifest = json.loads((folder / "MANIFEST.json").read_text(encoding="utf-8"))
     assert manifest["rfc5870.txt"]["sha256"] == DATA["sources"]["rfc5870"]["sha256"]
+
+
+def test_android_examples_in_the_pinned_maps_guide() -> None:
+    page = read_upstream("intents-common.jd").decode("utf-8")
+    examples = re.findall(r'Example: <code>"(geo:[^"]+)"</code>', page)
+    assert examples == DATA["android_examples"]

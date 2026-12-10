@@ -2,11 +2,12 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 from pathlib import Path
 
 import pytest
 
-UPSTREAM = Path(__file__).resolve().parent / "upstream"
+UPSTREAM = Path(os.environ.get("GEOURI_UPSTREAM", Path(__file__).resolve().parent / "upstream"))
 
 
 def read_upstream(name: str) -> bytes:

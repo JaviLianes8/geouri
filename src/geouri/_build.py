@@ -20,6 +20,9 @@ def build(
 ) -> str:
     """Build a canonical geo: URI, validating every part first.
 
+    >>> build(1, 2, u=0)
+    'geo:1,2;u=0'
+
     Numbers are written in their shortest exact decimal form (a `Decimal` keeps its
     digits), the longitude is written as 0 at a pole, `crs` must be a label and is
     omitted when it is the default, and extra parameter values are percent-encoded.
